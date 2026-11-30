@@ -1425,6 +1425,12 @@ class ControlFrame(CNCRibbon.PageLabelFrame):
         axis = CNC.vars["mpgAxis"]
         if not axis:
             self.mpgStatus.config(text=_("off"), foreground="Gray")
+        elif not Utils.getStr("Mpg", "axisCommand", ""):
+            # Nothing would ever reach the controller, so the wheel cannot
+            # move. Never show that as a green, working selection.
+            self.mpgStatus.config(
+                text="%s  (not sent: [Mpg] axisCommand is empty)" % axis,
+                foreground="Red")
         elif getattr(self.app, "_mpgDirty", False):
             # Shown until the controller has actually been told: the
             # screen must never claim a scale the wheel is not using.

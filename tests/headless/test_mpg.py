@@ -444,11 +444,83 @@ def test_mpg_flush():
           app.control.refreshes >= 1)
 
 
+# ------------------------------------------- ControlFrame.updateMpgStatus
+def test_status_label():
+    """An axis that can never reach the controller must not look green."""
+    print("MPG label: empty [Mpg] axisCommand must not look like a working MPG")
+    import ast
+
+    src = io.open(os.path.join(PKG, "ControlPage.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    cls = next(n for n in tree.body
+               if isinstance(n, ast.ClassDef) and n.name == "ControlFrame")
+    fn = next(n for n in cls.body
+              if isinstance(n, ast.FunctionDef) and n.name == "updateMpgStatus")
+
+    cfg = {"Mpg": {"axisCommand": ""}}
+    ns = {"CNC": _CNC, "Utils": _FakeUtils(cfg), "_": lambda s: s}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]),
+                 "ControlPage.py:updateMpgStatus", "exec"), ns)
+
+    class Label(object):
+        def config(self, **kw):
+            self.kw = kw
+
+    class Frame(object):
+        updateMpgStatus = ns["updateMpgStatus"]
+
+        def __init__(self):
+            self._mpgReady = True
+            self.mpgStatus = Label()
+            self.app = type("App", (), {"_mpgDirty": False})()
+
+    _CNC.vars["mpgAxis"] = "X"
+    _CNC.vars["mpgScale"] = 0.1
+
+    f = Frame()
+    f.updateMpgStatus()
+    check("empty axisCommand is shown in red",
+          f.mpgStatus.kw.get("foreground") == "Red", repr(f.mpgStatus.kw))
+    check("and says why", "axisCommand" in f.mpgStatus.kw.get("text", ""))
+
+    cfg["Mpg"]["axisCommand"] = "$MPGAXIS={index}"
+    f.updateMpgStatus()
+    check("configured and synced is green",
+          f.mpgStatus.kw.get("foreground") == "DarkGreen", repr(f.mpgStatus.kw))
+
+    f.app._mpgDirty = True
+    f.updateMpgStatus()
+    check("configured but not yet sent is orange",
+          f.mpgStatus.kw.get("foreground") == "DarkOrange")
+
+    _CNC.vars["mpgAxis"] = ""
+    f.updateMpgStatus()
+    check("OFF is gray", f.mpgStatus.kw.get("foreground") == "Gray")
+
+
+def test_shipped_ini():
+    """bCNC.ini in the repo must carry working templates, or a git pull on
+    the Pi silently disables the MPG again."""
+    print("bCNC.ini: shipped [Mpg] templates match the firmware commands")
+    import configparser
+    c = configparser.ConfigParser()
+    c.read(os.path.join(PKG, "bCNC.ini"))
+    axis_t = c.get("Mpg", "axisCommand", fallback="")
+    scale_t = c.get("Mpg", "scaleCommand", fallback="")
+    check("axisCommand set", axis_t.startswith("$MPGAXIS="), repr(axis_t))
+    check("scaleCommand set", scale_t.startswith("$MPGSCALE="), repr(scale_t))
+    check("axisCommand formats", axis_t.format(axis="Z", index=2, scale=0.01) == "$MPGAXIS=2")
+    check("scaleCommand formats without exponent",
+          scale_t.format(axis="X", index=0, scale=0.0001) == "$MPGSCALE=0.0001")
+
+
 if __name__ == "__main__":
     test_panel()
     test_jog_gating()
     test_controlpage_guards()
     test_mpg_flush()
+    test_status_label()
+    test_shipped_ini()
     print()
     if FAILURES:
         print("%d FAILED: %s" % (len(FAILURES), ", ".join(FAILURES)))
