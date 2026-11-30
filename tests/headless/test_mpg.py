@@ -432,6 +432,20 @@ def test_mpg_flush():
           app.sent[:1] == ["$MPGAXIS=2"], "sent %r" % app.sent)
     ns["Utils"].cfg["CNC"]["axis"] = "XYZ"
 
+    # The Pi's bCNC.ini has [CNC] axis = xyza: lowercase letters must still
+    # map to the controller axis, not to -1 (= OFF), which is what happened.
+    for letter, expected in (("x", "$MPGAXIS=0"), ("z", "$MPGAXIS=2"),
+                             ("a", "$MPGAXIS=3")):
+        app = fresh(axis=letter)
+        app.mpgPush()
+        check("lowercase %s maps to %s" % (letter, expected),
+              app.sent[:1] == [expected], "sent %r" % app.sent)
+
+    app = fresh(axis="Q")
+    app.mpgPush()
+    check("unknown letter sends nothing (never a silent OFF)",
+          app.sent == [], "sent %r" % app.sent)
+
     app = fresh()
     app.serial = None
     app.mpgPush()

@@ -590,12 +590,22 @@ class Application(Toplevel, Sender):
             return
         if CNC.vars["state"] != "Idle":
             return
-        axis = CNC.vars["mpgAxis"]
+        # [CNC] axis may be lowercase (e.g. "xyza"); the controller numbering
+        # is by uppercase letter.
+        axis = CNC.vars["mpgAxis"].upper()
+        # The controller's axis number, NOT the position in the axes bCNC
+        # happens to show: with [CNC] axis = XZ, Z must still be 2.
+        index = "XYZABC".find(axis) if axis else -1
+        if axis and index < 0:
+            # -1 means OFF to the firmware. An unknown letter must never turn
+            # into a silent OFF while the screen shows an axis.
+            self._mpgDirty = False
+            self.event_generate(
+                "<<Status>>", data=_("MPG: unknown axis %s") % (axis))
+            return
         fields = {
             "axis": axis if axis else Utils.getStr("Mpg", "offValue", "N"),
-            # The controller's axis number, NOT the position in the axes
-            # bCNC happens to show: with [CNC] axis = XZ, Z must still be 2.
-            "index": "XYZABC".find(axis) if axis else -1,
+            "index": index,
             "scale": CNC.vars["mpgScale"],
         }
         sent = True

@@ -1278,7 +1278,7 @@ class ControlFrame(CNCRibbon.PageLabelFrame):
         self.mpgAxisBox = tkExtra.Combobox(
             f3, width=5, background=tkExtra.GLOBAL_CONTROL_BACKGROUND,
             font="Helvetica, 14", command=self.mpgAxisChanged)
-        self.mpgAxisBox.fill([MPG_OFF] + [a for a in self.mpgAxes])
+        self.mpgAxisBox.fill([MPG_OFF] + [a.upper() for a in self.mpgAxes])
         self.mpgAxisBox.set(MPG_OFF)
         self.mpgAxisBox.pack(side=LEFT)
         tkExtra.Balloon.set(
@@ -1386,7 +1386,7 @@ class ControlFrame(CNCRibbon.PageLabelFrame):
         if not self._mpgReady:
             return
         axis = self.mpgAxisBox.get()
-        CNC.vars["mpgAxis"] = "" if axis == MPG_OFF else axis
+        CNC.vars["mpgAxis"] = "" if axis == MPG_OFF else axis.upper()
         self.updateMpgStatus()
         self.app.mpgPush()
 
